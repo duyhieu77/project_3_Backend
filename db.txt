@@ -1,0 +1,210 @@
+CREATE DATABASE CollegeDB;
+GO
+
+USE CollegeDB;
+GO
+
+CREATE SCHEMA adm;
+GO
+
+CREATE SCHEMA pub;
+GO
+
+CREATE TABLE adm.Roles (
+    RoleId INT IDENTITY PRIMARY KEY,
+    RoleName NVARCHAR(50) UNIQUE NOT NULL,
+    Description NVARCHAR(255)
+);
+GO
+
+CREATE TABLE adm.AdminUsers (
+    AdminId INT IDENTITY PRIMARY KEY,
+    Username NVARCHAR(100) UNIQUE NOT NULL,
+    PasswordHash VARBINARY(500) NOT NULL,
+    Email NVARCHAR(255),
+    RoleId INT NOT NULL,
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME(),
+    LastLoginAt DATETIME2,
+    FOREIGN KEY (RoleId) REFERENCES adm.Roles(RoleId)
+);
+GO
+
+CREATE TABLE pub.Courses (
+    CourseId INT IDENTITY PRIMARY KEY,
+    CourseCode NVARCHAR(50) UNIQUE NOT NULL,
+    Title NVARCHAR(255) NOT NULL,
+    Description NVARCHAR(MAX),
+    DurationMonths INT,
+    Fee DECIMAL(18,2),
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME()
+);
+GO
+
+CREATE TABLE pub.Departments (
+    DepartmentId INT IDENTITY PRIMARY KEY,
+    Name NVARCHAR(200) UNIQUE NOT NULL,
+    Description NVARCHAR(MAX)
+);
+GO
+
+CREATE TABLE pub.Faculty (
+    FacultyId INT IDENTITY PRIMARY KEY,
+    FullName NVARCHAR(200) NOT NULL,
+    DepartmentId INT,
+    Designation NVARCHAR(150),
+    Email NVARCHAR(255),
+    Phone NVARCHAR(50),
+    Bio NVARCHAR(MAX),
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME(),
+    FOREIGN KEY (DepartmentId) REFERENCES pub.Departments(DepartmentId)
+);
+GO
+
+CREATE TABLE pub.Facilities (
+    FacilityId INT IDENTITY PRIMARY KEY,
+    Name NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX),
+    Images NVARCHAR(MAX),
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME()
+);
+GO
+
+CREATE TABLE pub.Events (
+    EventId INT IDENTITY PRIMARY KEY,
+    Title NVARCHAR(255) NOT NULL,
+    Summary NVARCHAR(500),
+    Description NVARCHAR(MAX),
+    StartDate DATETIME2,
+    EndDate DATETIME2,
+    Location NVARCHAR(300),
+    ImagePath NVARCHAR(500),
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME()
+);
+GO
+
+CREATE TABLE pub.MeritList (
+    MeritId INT IDENTITY PRIMARY KEY,
+    CourseId INT,
+    StudentName NVARCHAR(255) NOT NULL,
+    Marks DECIMAL(10,2),
+    RankPosition INT,
+    Year INT,
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME(),
+    FOREIGN KEY (CourseId) REFERENCES pub.Courses(CourseId)
+);
+GO
+
+CREATE TABLE pub.Feedbacks (
+    FeedbackId INT IDENTITY PRIMARY KEY,
+    Name NVARCHAR(200),
+    Email NVARCHAR(255),
+    Message NVARCHAR(MAX),
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME()
+);
+GO
+
+CREATE TABLE pub.ContactInfo (
+    ContactId INT IDENTITY PRIMARY KEY,
+    BranchName NVARCHAR(200),
+    Address NVARCHAR(500),
+    Phone NVARCHAR(50),
+    Email NVARCHAR(255)
+);
+GO
+
+CREATE TABLE pub.Students (
+    StudentId INT IDENTITY PRIMARY KEY,
+    RegistrationId NVARCHAR(50) UNIQUE NOT NULL,
+    FirstName NVARCHAR(150) NOT NULL,
+    LastName NVARCHAR(150),
+    FatherName NVARCHAR(150),
+    MotherName NVARCHAR(150),
+    DateOfBirth DATE,
+    Gender NVARCHAR(20),
+    ResidentialAddress NVARCHAR(500),
+    PermanentAddress NVARCHAR(500),
+    Email NVARCHAR(255),
+    Phone NVARCHAR(50),
+    AppliedCourseId INT,
+    ApplicationStatus NVARCHAR(50) DEFAULT 'Submitted',
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME(),
+    FOREIGN KEY (AppliedCourseId) REFERENCES pub.Courses(CourseId)
+);
+GO
+
+CREATE TABLE pub.StudentEducation (
+    EducationId INT IDENTITY PRIMARY KEY,
+    StudentId INT,
+    Institution NVARCHAR(300),
+    EnrollmentNo NVARCHAR(100),
+    Center NVARCHAR(200),
+    Stream NVARCHAR(200),
+    Field NVARCHAR(200),
+    MarksObtained DECIMAL(10,2),
+    MarksOutOf DECIMAL(10,2),
+    ClassObtained NVARCHAR(100),
+    SportsDetails NVARCHAR(300),
+    FOREIGN KEY (StudentId) REFERENCES pub.Students(StudentId) ON DELETE CASCADE
+);
+GO
+
+CREATE TABLE pub.StudentAccounts (
+    AccountId INT IDENTITY PRIMARY KEY,
+    StudentId INT,
+    Username NVARCHAR(150) UNIQUE NOT NULL,
+    PasswordHash VARBINARY(500) NOT NULL,
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME(),
+    FOREIGN KEY (StudentId) REFERENCES pub.Students(StudentId)
+);
+GO
+
+CREATE TABLE pub.Files (
+    FileId UNIQUEIDENTIFIER DEFAULT NEWID() PRIMARY KEY,
+    OwnerType NVARCHAR(50),
+    OwnerId NVARCHAR(50),
+    FilePath NVARCHAR(500),
+    FileName NVARCHAR(255),
+    UploadedAt DATETIME2 DEFAULT SYSUTCDATETIME()
+);
+GO
+
+CREATE TABLE adm.ApplicationLogs (
+    LogId INT IDENTITY PRIMARY KEY,
+    StudentId INT,
+    Message NVARCHAR(MAX),
+    CreatedAt DATETIME2 DEFAULT SYSUTCDATETIME()
+);
+GO
+
+CREATE SEQUENCE adm.RegSeq
+    START WITH 1
+    INCREMENT BY 1;
+GO
+
+CREATE PROCEDURE adm.sp_CreateStudentApplication
+    @FirstName NVARCHAR(150),
+    @LastName NVARCHAR(150),
+    @FatherName NVARCHAR(150),
+    @MotherName NVARCHAR(150),
+    @DOB DATE,
+    @Gender NVARCHAR(20),
+    @ResAddr NVARCHAR(500),
+    @PerAddr NVARCHAR(500),
+    @Email NVARCHAR(255),
+    @Phone NVARCHAR(50),
+    @AppliedCourseId INT,
+    @OutRegId NVARCHAR(50) OUTPUT
+AS
+BEGIN
+    DECLARE @seq INT = NEXT VALUE FOR adm.RegSeq;
+    DECLARE @year CHAR(4) = YEAR(GETDATE());
+    SET @OutRegId = 'ADM-' + @year + '-' + RIGHT('00000' + CAST(@seq AS NVARCHAR), 5);
+
+    INSERT INTO pub.Students (
+        RegistrationId, FirstName, LastName, FatherName, MotherName, DateOfBirth,
+        Gender, ResidentialAddress, PermanentAddress, Email, Phone, AppliedCourseId
+    )
+    VALUES (@OutRegId, @FirstName, @LastName, @FatherName, @MotherName, @DOB,
+            @Gender, @ResAddr, @PerAddr, @Email, @Phone, @AppliedCourseId);
+END;
+GO
